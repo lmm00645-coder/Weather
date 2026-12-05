@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-th="cloud">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16212c">
+<title>天氣</title>
+<style>
+:root{--fg:#16212c;--sub:rgba(22,33,44,.7);--glass:rgba(255,255,255,.45);--glass2:rgba(255,255,255,.62);--line:rgba(255,255,255,.55);--shadow:0 8px 28px rgba(30,50,80,.12);--bg1:#e1e7ee;--bg2:#b6c3d2;--acc:#245d99;--r:20px;--e:cubic-bezier(.2,.8,.2,1)}
+[data-th=sun]{--fg:#2a1904;--sub:rgba(42,25,4,.72);--glass:rgba(255,255,255,.34);--glass2:rgba(255,255,255,.52);--line:rgba(255,255,255,.55);--shadow:0 8px 28px rgba(150,80,10,.14);--bg1:#fcdc94;--bg2:#f0a363;--acc:#964700}
+[data-th=rain]{--fg:#f3f7fb;--sub:rgba(243,247,251,.74);--glass:rgba(255,255,255,.09);--glass2:rgba(255,255,255,.16);--line:rgba(255,255,255,.16);--shadow:0 8px 28px rgba(0,0,0,.28);--bg1:#41556b;--bg2:#1c2632;--acc:#8ccbff}
+[data-th=night]{--fg:#eef1ff;--sub:rgba(238,241,255,.74);--glass:rgba(255,255,255,.08);--glass2:rgba(255,255,255,.15);--line:rgba(255,255,255,.15);--shadow:0 8px 28px rgba(0,0,0,.35);--bg1:#1e2a55;--bg2:#080c20;--acc:#ffd479}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{min-height:100vh;font-family:"SF Pro Display","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--fg);background:var(--bg2);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+#bg{position:fixed;inset:0;z-index:-2;background:linear-gradient(175deg,var(--bg1),var(--bg2));transition:background .6s}
+#fx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#fx i{position:absolute;display:none}
+[data-th=sun] #fx .a{display:block;top:-140px;right:-100px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(255,248,214,.95),rgba(255,215,120,.35) 45%,transparent 70%);animation:pulse 9s ease-in-out infinite}
+[data-th=cloud] #fx .a,[data-th=cloud] #fx .b{display:block;border-radius:50%;background:rgba(255,255,255,.55);filter:blur(46px);animation:drift 50s ease-in-out infinite alternate}
+[data-th=cloud] #fx .a{top:6%;left:-10%;width:460px;height:150px}
+[data-th=cloud] #fx .b{top:32%;right:-15%;width:520px;height:170px;animation-duration:70s;animation-direction:alternate-reverse}
+[data-th=rain] #fx .a,[data-th=rain] #fx .b{display:block;left:-60px;right:-60px;top:-220px;bottom:0}
+[data-th=rain] #fx .a{background:repeating-linear-gradient(100deg,transparent 0 22px,rgba(170,205,255,.22) 22px 23px);animation:rain 1.1s linear infinite}
+[data-th=rain] #fx .b{background:repeating-linear-gradient(100deg,transparent 0 41px,rgba(170,205,255,.14) 41px 42px);animation:rain .75s linear infinite}
+[data-th=night] #fx .a{display:block;inset:0;background:radial-gradient(1.5px 1.5px at 12% 14%,#fff,transparent),radial-gradient(1px 1px at 28% 38%,#fff,transparent),radial-gradient(1.5px 1.5px at 44% 9%,#fff,transparent),radial-gradient(1px 1px at 63% 26%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 12%,#fff,transparent),radial-gradient(1px 1px at 90% 44%,#fff,transparent),radial-gradient(1px 1px at 6% 58%,#fff,transparent),radial-gradient(1.5px 1.5px at 55% 62%,#fff,transparent);animation:twinkle 5s ease-in-out infinite alternate}
+[data-th=night] #fx .b{display:block;top:-160px;right:-120px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(255,235,180,.28),transparent 68%)}
+@keyframes pulse{50%{transform:scale(1.08);opacity:.85}}
+@keyframes drift{to{transform:translate3d(120px,0,0)}}
+@keyframes rain{to{transform:translate3d(-35px,197px,0)}}
+@keyframes twinkle{from{opacity:.45}to{opacity:1}}
+@keyframes sh{to{background-position:-200% 0}}
+.wrap{max-width:560px;margin:0 auto;padding:10px 16px 48px}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;transition:background .18s,transform .12s,opacity .18s}
+button:active{transform:scale(.96)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.big{stroke-width:1.1}svg.big path,svg.big circle{fill:currentColor;fill-opacity:.12}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0}
+.loc{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px 0 10px;border-radius:14px;font-size:19px;font-weight:600;max-width:60%}
+.loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loc:hover,.ib:hover{background:var(--glass)}
+.tools{display:flex;gap:4px;align-items:center}
+.ib{width:44px;height:44px;border-radius:14px;font-size:20px;display:grid;place-items:center}
+.ib:disabled{opacity:.3;cursor:default}
+.seg{display:flex;padding:3px;border-radius:12px;background:var(--glass);border:1px solid var(--line);margin-left:4px}
+.seg button{min-width:42px;height:34px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg2)}
+#ptr{height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--sub);transition:height .22s var(--e)}
+#banner{display:none;margin:6px 0 2px;padding:10px 12px 10px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:14px;line-height:1.45;gap:10px;align-items:center;justify-content:space-between}
+#banner.on{display:flex}#banner button{padding:7px 14px;border-radius:10px;font-weight:600;background:var(--fg);color:var(--bg2);white-space:nowrap}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
+.hero{text-align:center;padding:14px 0 6px}
+.hero .ic{font-size:92px;line-height:0;display:block;color:var(--fg)}
+.hero .ic svg{filter:drop-shadow(0 6px 14px rgba(0,0,0,.12))}
+.temp{font-size:clamp(88px,24vw,132px);font-weight:300;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-4px;padding-left:.12em;margin-top:6px}
+.cond{font-size:22px;font-weight:600;margin-top:2px}
+.meta{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin-top:10px;color:var(--sub);font-size:15px;font-variant-numeric:tabular-nums}
+.meta b{color:var(--fg);font-weight:600}
+.card{padding:16px;margin-top:14px}
+.card h2{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--sub);margin-bottom:12px}
+.hours{display:flex;gap:2px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -8px;padding:0 8px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hours::-webkit-scrollbar{display:none}
+.hr{flex:0 0 60px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border-radius:16px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.hr .i{font-size:26px;color:var(--fg)}
+.hr b{font-size:17px;font-weight:600;color:var(--fg)}
+.hr .pop{height:15px;font-size:12px;font-weight:600;color:var(--acc)}
+.hr.now{background:var(--fg);color:var(--bg2)}.hr.now .i,.hr.now b,.hr.now .pop{color:var(--bg2)}
+.day+.day{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:48px 28px 36px 1fr;align-items:center;gap:8px;width:100%;min-height:52px;padding:6px 4px;border-radius:12px;text-align:left;font-size:16px;font-variant-numeric:tabular-nums}
+.row:hover{background:var(--glass)}
+.row>.i{font-size:24px}.row .pp{font-size:12px;font-weight:600;color:var(--acc)}
+.rg{display:flex;align-items:center;gap:10px}.rg>span{width:34px;text-align:right}.rg>span:first-child{color:var(--sub)}
+.bar{flex:1;height:5px;border-radius:3px;background:var(--line);position:relative;width:auto!important}
+.bar i{position:absolute;top:0;bottom:0;border-radius:3px;background-image:linear-gradient(90deg,#5bb4f0,#8fd18a,#f4c542,#ee7b3b)}
+.det{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s var(--e),opacity .28s}
+.open .det{grid-template-rows:1fr;opacity:1}
+.det>div{overflow:hidden}
+.dd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 4px 12px}
+.dd div{background:var(--glass);border-radius:12px;padding:9px 11px;font-size:12px;color:var(--sub)}
+.dd b{display:block;font-size:16px;color:var(--fg);font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.row .chev{display:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.grid .card{margin:0;padding:15px;display:flex;flex-direction:column;min-height:156px}
+.v{font-size:34px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px}
+.v small{font-size:14px;font-weight:500;color:var(--sub)}
+.v.na{font-size:24px;color:var(--sub)}
+.tag{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-top:8px;padding:3px 10px 3px 8px;border-radius:99px;font-size:13px;font-weight:600;background:var(--glass2)}
+.tag:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--d,var(--sub))}
+.meter{height:4px;border-radius:2px;margin-top:auto;position:relative;background:linear-gradient(90deg,#4cc38a,#e6c229,#f08c3a,#e5534b,#a259d9);opacity:.85}
+.meter i{position:absolute;top:-3px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--fg);border:2px solid var(--bg2)}
+.hint{font-size:13px;line-height:1.45;color:var(--sub);margin-top:8px}
+.meter+.hint,.hint:last-child{margin-top:8px}
+.upd{text-align:center;color:var(--sub);font-size:13px;margin-top:20px}
+.state{margin-top:24px;padding:34px 22px;text-align:center}
+.state .i{font-size:40px;color:var(--sub)}
+.state p{margin-top:10px;font-size:15px;line-height:1.55;color:var(--sub)}
+.btn{margin-top:16px;padding:11px 22px;border-radius:12px;font-weight:600;background:var(--fg);color:var(--bg2)}
+.btn:hover{opacity:.88}
+.sk{border-radius:10px;background:linear-gradient(90deg,var(--glass),var(--glass2),var(--glass));background-size:200% 100%;animation:sh 1.4s linear infinite;margin:14px auto 0}
+#cities{display:none}
+.sbox{display:flex;align-items:center;gap:10px;padding:0 14px;height:50px;font-size:18px}
+.sbox input{flex:1;min-width:0;background:none;border:0;font-size:16px;height:100%}
+.sbox input::placeholder{color:var(--sub)}
+.sec{font-size:13px;font-weight:600;color:var(--sub);margin:22px 4px 2px}
+.cr{display:flex;align-items:center;gap:2px;padding:4px 6px 4px 14px;margin-top:10px;animation:in .22s var(--e)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.cr .main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:56px;text-align:left;border-radius:14px}
+.cr .nm{flex:1;min-width:0;font-weight:600;font-size:17px}
+.cr .nm small{display:block;margin-top:1px;font-weight:400;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr .i{font-size:26px}.cr .t{font-size:28px;font-weight:300;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.cr .ib{width:38px;height:38px;font-size:17px;color:var(--sub)}
+.cr.cur{border-color:var(--acc)}
+.add{font-size:14px;font-weight:600;color:var(--acc);padding-right:8px}
+.empty{text-align:center;color:var(--sub);padding:28px 0;font-size:14px;line-height:1.6}
+@media (min-width:900px){
+ .wrap{max-width:1080px;padding:20px 32px 56px}
+ .hero{display:flex;align-items:center;justify-content:center;gap:40px;text-align:left;padding:30px 0 14px}
+ .hero .ic{font-size:150px}.hero .meta{justify-content:flex-start}
+ .layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
+ .layout .card:first-child{margin-top:14px}
+ .grid{margin-top:14px}
+ #cities{max-width:620px;margin:0 auto}
+}
+@media (max-width:380px){.tools .ib{width:40px}.loc{font-size:17px}.dd{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="fx"><i class="a"></i><i class="b"></i></div>
+<div class="wrap">
+<div id="main">
+ <header class="top">
+  <button class="loc" id="locBtn" aria-label="切換城市"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11.500a7 7 0 0 0-14 0C5 15 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span id="cityName">—</span><svg class="i" viewBox="0 0 24 24" style="font-size:14px;opacity:.7"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="tools">
+   <button class="ib" id="gps" aria-label="使用目前位置"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+   <button class="ib" id="rf" aria-label="重新整理"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v5h-5"/></svg></button>
+   <div class="seg" role="group" aria-label="溫度單位"><button id="uC" aria-pressed="true">°C</button><button id="uF" aria-pressed="false">°F</button></div>
+  </div>
+ </header>
+ <div id="ptr"></div>
+ <div id="banner" role="status"><span id="bmsg"></span><button id="bbtn">重試</button></div>
+ <div id="state" class="glass state" hidden></div>
+ <div id="dash" hidden>
+  <section class="hero">
+   <span class="ic" id="hIcon"></span>
+   <div><div class="temp" id="hTemp"></div><div class="cond" id="hCond"></div><div class="meta" id="hMeta"></div></div>
+  </section>
+  <div class="layout">
+   <div>
+    <section class="glass card"><h2><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>未來 24 小時</h2><div class="hours" id="hours"></div></section>
+    <section class="glass card"><h2><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>未來 7 天</h2><div id="days"></div></section>
+   </div>
+   <section class="grid" id="grid"></section>
+  </div>
+  <div class="upd" id="upd"></div>
+ </div>
+</div>
+
+<div id="cities">
+ <header class="top"><button class="loc" id="back"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg><span>城市</span></button></header>
+ <label class="glass sbox"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M20 20l-4.200-4.200"/></svg><input id="q" type="search" placeholder="搜尋城市或地區" autocomplete="off" aria-label="搜尋城市"></label>
+ <div id="results"></div>
+ <div class="sec">已儲存城市</div>
+ <div id="saved"></div>
+</div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const API='https://api.open-meteo.com/v1/forecast',AQ='https://air-quality-api.open-meteo.com/v1/air-quality',GEO='https://geocoding-api.open-meteo.com/v1/search';
+const mk=(n,sub,la,lo)=>({id:la.toFixed(2)+','+lo.toFixed(2),n,sub,la,lo});
+const PRESET=[mk('台北','台灣',25.03,121.56),mk('高雄','台灣',22.63,120.30),mk('香港','香港',22.32,114.17),mk('東京','日本',35.68,139.69),mk('首爾','南韓',37.57,126.98),mk('新加坡','新加坡',1.35,103.82),mk('倫敦','英國',51.51,-0.13),mk('紐約','美國',40.71,-74.01)];
+let S={unit:'C',cur:PRESET[0].id,saved:[PRESET[0],PRESET[3],PRESET[6]],cache:{}};
+try{const o=JSON.parse(localStorage.getItem('wx2')||'null');if(o&&o.saved&&o.saved.length)S=Object.assign(S,o)}catch(e){}
+const save=()=>{try{localStorage.setItem('wx2',JSON.stringify(S))}catch(e){}};
+const cityOf=id=>S.saved.find(c=>c.id===id)||S.saved[0];
+if(!S.saved.some(c=>c.id===S.cur))S.cur=S.saved[0].id;
+
+/* icons */
+const CL='<path d="M7 18.500h10.200a3.900 3.900 0 0 0 .6-7.700 5.600 5.600 0 0 0-10.800 1.300A3.300 3.300 0 0 0 7 18.500z"/>';
+const SUN='<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.200M12 19.300v2.200M2.500 12h2.200M19.300 12h2.200M5.300 5.300l1.500 1.500M17.200 17.200l1.500 1.500M18.700 5.300l-1.500 1.500M6.800 17.200l-1.500 1.500"/>';
+const MOON='<path d="M20 14.200A8 8 0 1 1 9.800 4a6.400 6.400 0 0 0 10.200 10.200z"/>';
+const svg=(p,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const kind=c=>c===0?'clear':c<=2?'partly':c===3?'cloud':c<=48?'fog':c<=67||(c>=80&&c<=82)?'rain':c<=77||c===85||c===86?'snow':'storm';
+const IC={clear:n=>n?MOON:SUN,partly:n=>(n?'<path transform="translate(-1.500 -1.500) scale(.6)" d="M20 14.200A8 8 0 1 1 9.800 4a6.400 6.400 0 0 0 10.200 10.200z"/>':'<circle cx="8" cy="8" r="2.700"/><path d="M8 2.500v1.200M2.500 8h1.200M4.100 4.100l.8.8M11.900 4.100l-.8.8"/>')+'<g transform="translate(3 3.500) scale(.82)">'+CL+'</g>',
+cloud:()=>CL,fog:()=>'<path d="M4 7h16M3 11h13M6 15h15M9 19h8"/>',
+rain:()=>'<g transform="translate(0 -3.500)">'+CL+'</g><path d="M8 17.500l-1 3M12 17.500l-1 3M16 17.500l-1 3"/>',
+snow:()=>'<g transform="translate(0 -3.500)">'+CL+'</g><path d="M8 18h.01M12 20.500h.01M16 18h.01M10 21.500h.01M14 21.500h.01"/>',
+storm:()=>'<g transform="translate(0 -3.500)">'+CL+'</g><path d="M12.500 14l-3 4h3.500l-2 4"/>'};
+const ic=(c,n,big)=>svg(IC[kind(c)](n),big?'big':'');
+const LB={0:'晴朗',1:'大致晴朗',2:'局部多雲',3:'陰天',45:'有霧',48:'霧凇',51:'毛毛雨',53:'毛毛雨',55:'濃毛毛雨',56:'凍毛毛雨',57:'凍毛毛雨',61:'小雨',63:'中雨',65:'大雨',66:'凍雨',67:'強凍雨',71:'小雪',73:'中雪',75:'大雪',77:'雪粒',80:'短暫陣雨',81:'陣雨',82:'強陣雨',85:'陣雪',86:'強陣雪',95:'雷雨',96:'雷雨伴冰雹',99:'強雷雨伴冰雹'};
+const D_ICON={uv:SUN,hum:'<path d="M12 3.500c3 4 6 6.600 6 10.200a6 6 0 0 1-12 0c0-3.600 3-6.200 6-10.200z"/>',wind:'<path d="M3 9h10a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7"/>',aqi:'<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19c3-4 6-6 10-8"/>',vis:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',pres:'<path d="M4 16a8 8 0 1 1 16 0M12 16l4-5"/>'};
+
+/* data layer: Open-Meteo (no key required) */
+async function j(url){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error('天氣服務回應錯誤（'+r.status+'）');return await r.json()}finally{clearTimeout(t)}}
+const errMsg=e=>e.name==='AbortError'?'連線逾時':e instanceof TypeError?'無法連線至天氣服務，請檢查網路':e.message||'未知錯誤';
+async function fetchWx(c){
+ const q=`latitude=${c.la}&longitude=${c.lo}`;
+ const [w,a]=await Promise.all([
+  j(`${API}?${q}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,weather_code,precipitation_probability,is_day,uv_index,visibility,dew_point_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset&timezone=auto&forecast_days=7&wind_speed_unit=kmh`),
+  j(`${AQ}?${q}&current=us_aqi&timezone=auto`).catch(()=>null)]);
+ const u=w.current,H=w.hourly,D=w.daily;
+ let i=H.time.findIndex(t=>t.slice(0,13)===u.time.slice(0,13));if(i<0)i=0;
+ const hours=[];for(let k=i;k<Math.min(i+24,H.time.length);k++)hours.push({tm:H.time[k].slice(11,16),c:H.weather_code[k],pop:H.precipitation_probability[k],t:H.temperature_2m[k],n:!H.is_day[k]});
+ const days=D.time.map((d,k)=>({d,c:D.weather_code[k],pop:D.precipitation_probability_max[k],lo:D.temperature_2m_min[k],hi:D.temperature_2m_max[k],uv:D.uv_index_max[k],sr:D.sunrise[k]&&D.sunrise[k].slice(11,16),ss:D.sunset[k]&&D.sunset[k].slice(11,16)}));
+ return{ts:Date.now(),tz:w.timezone,t:u.temperature_2m,feels:u.apparent_temperature,hum:u.relative_humidity_2m,c:u.weather_code,n:!u.is_day,wind:u.wind_speed_10m,dir:u.wind_direction_10m,pres:u.surface_pressure,uv:H.uv_index[i],vis:H.visibility[i],dew:H.dew_point_2m[i],aqi:a&&a.current?a.current.us_aqi:null,hi:days[0].hi,lo:days[0].lo,hours,days};
+}
+async function load(c,force){const e=S.cache[c.id];if(!force&&e&&Date.now()-e.ts<6e5)return e;const d=await fetchWx(c);S.cache[c.id]=d;save();return d}
+
+/* helpers */
+const nl=v=>v==null||isNaN(v);
+const T=c=>nl(c)?'—':Math.round(S.unit==='F'?c*9/5+32:c);
+const WD=['日','一','二','三','四','五','六'],DIR=['北','東北','東','東南','南','西南','西','西北'];
+const COL=['#4cc38a','#e6c229','#f08c3a','#e5534b','#a259d9'];
+const lv=(v,cuts)=>cuts.findIndex(x=>v<=x)<0?cuts.length:cuts.findIndex(x=>v<=x);
+const hm=(tz,d=new Date())=>{try{return new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:tz}).format(d)}catch(e){return '—'}};
+const theme=d=>{if(d.n)return'night';const k=kind(d.c);return k==='clear'||k==='partly'?'sun':k==='cloud'||k==='fog'?'cloud':'rain'};
+const card=(id,title,body)=>`<div class="glass card">${'<h2>'+svg(D_ICON[id])+title+'</h2>'}${body}</div>`;
+const tag=(t,i)=>`<span class="tag" style="--d:${COL[i]}">${t}</span>`;
+const na=m=>`<div class="v na">未提供</div><p class="hint">${m}</p>`;
+
+function render(){
+ const c=cityOf(S.cur),d=S.cache[S.cur];
+ $('#cityName').textContent=c.n;
+ $('#uC').setAttribute('aria-pressed',S.unit==='C');$('#uF').setAttribute('aria-pressed',S.unit==='F');
+ $('#dash').hidden=!d;
+ if(!d)return;
+ const th=theme(d);document.documentElement.dataset.th=th;
+ document.querySelector('meta[name=theme-color]').content=({sun:'#f0a363',cloud:'#b6c3d2',rain:'#1c2632',night:'#080c20'})[th];
+ $('#hIcon').innerHTML=ic(d.c,d.n,1);
+ $('#hTemp').textContent=T(d.t)+'°';
+ $('#hCond').textContent=LB[d.c]||'—';
+ $('#hMeta').innerHTML=`<span>最高 <b>${T(d.hi)}°</b></span><span>最低 <b>${T(d.lo)}°</b></span><span>體感 <b>${T(d.feels)}°</b></span>`;
+ $('#hours').innerHTML=d.hours.map((x,i)=>`<div class="hr${i?'':' now'}"><span>${i?x.tm:'現在'}</span>${ic(x.c,x.n)}<span class="pop">${x.pop>=20?x.pop+'%':''}</span><b>${T(i?x.t:d.t)}°</b></div>`).join('');
+ const mn=Math.min(...d.days.map(x=>x.lo)),mx=Math.max(...d.days.map(x=>x.hi)),sp=(mx-mn)||1;
+ const open=[...document.querySelectorAll('.day.open')].map(e=>e.dataset.i);
+ $('#days').innerHTML=d.days.map((x,i)=>{const l=(x.lo-mn)/sp*100,w=Math.max((x.hi-x.lo)/sp*100,6),bp=w<100?l/(100-w)*100:0;
+  return`<div class="day${open.includes(String(i))?' open':''}" data-i="${i}"><button class="row" aria-expanded="${open.includes(String(i))}"><span>${i?'週'+WD[new Date(x.d+'T00:00').getDay()]:'今天'}</span>${ic(x.c,false)}<span class="pp">${x.pop>=20?x.pop+'%':''}</span><span class="rg"><span>${T(x.lo)}°</span><span class="bar"><i style="left:${l}%;width:${w}%;background-size:${10000/w}% 100%;background-position:${bp}% 0"></i></span><span>${T(x.hi)}°</span></span></button><div class="det"><div><div class="dd"><div>${LB[x.c]||'—'}<b>降雨 ${nl(x.pop)?'—':x.pop+'%'}</b></div><div>日出 / 日落<b>${x.sr||'—'} / ${x.ss||'—'}</b></div><div>最高紫外線<b>${nl(x.uv)?'—':Math.round(x.uv)}</b></div></div></div></div></div>`}).join('');
+ /* detail cards */
+ const uvI=nl(d.uv)?0:lv(Math.round(d.uv),[2,5,7,10]),uvT=['低','中','高','很高','極高'][uvI],
+ aqI=nl(d.aqi)?0:lv(d.aqi,[50,100,150,200]),aqT=['良好','普通','對敏感族群不健康','不健康','非常不健康'][aqI],
+ hT=d.hum<30?'乾燥':d.hum<=60?'舒適':d.hum<=80?'偏濕':'潮濕',
+ wI=lv(d.wind,[19,39,61]),wT=['微風','和風','強風','烈風'][wI],
+ vk=nl(d.vis)?null:d.vis/1000,vT=vk==null?'':vk<1?'極低':vk<4?'偏低':vk<10?'普通':'良好',
+ pT=d.pres<1000?'偏低':d.pres<=1025?'正常':'偏高';
+ $('#grid').innerHTML=[
+ card('uv','紫外線指數',nl(d.uv)?na('目前時段無資料'):`<div class="v">${Math.round(d.uv)}</div>${tag(uvT,Math.min(uvI,4))}<div class="meter" style="margin-top:12px"><i style="left:${Math.min(d.uv/12*100,100)}%"></i></div><p class="hint">${uvI>=2?'外出建議防曬並戴帽':'一般情況無需特別防護'}</p>`),
+ card('hum','濕度',nl(d.hum)?na('無資料'):`<div class="v">${Math.round(d.hum)}<small>%</small></div>${tag(hT,d.hum>80||d.hum<30?2:0)}<p class="hint">露點 ${T(d.dew)}°，${d.hum>75?'體感偏悶':'體感舒適'}</p>`),
+ card('wind','風速與風向',nl(d.wind)?na('無資料'):`<div class="v">${Math.round(d.wind)}<small>km/h</small></div>${tag(wT,wI)}<p class="hint">${nl(d.dir)?'':`<span style="display:inline-block;transform:rotate(${d.dir}deg)">${svg('<path d="M12 4v15M6.500 13.500L12 19l5.500-5.500"/>')}</span> `}${nl(d.dir)?'風向未提供':DIR[Math.round(d.dir/45)%8]+'風'}</p>`),
+ card('aqi','空氣品質 AQI',nl(d.aqi)?na('此地區暫無空氣品質資料'):`<div class="v">${Math.round(d.aqi)}</div>${tag(aqT,aqI)}<div class="meter" style="margin-top:12px"><i style="left:${Math.min(d.aqi/300*100,100)}%"></i></div><p class="hint">${aqI>=2?'減少戶外劇烈活動':'適合一般戶外活動'}</p>`),
+ card('vis','能見度',vk==null?na('無資料'):`<div class="v">${vk>=10?Math.round(vk):vk.toFixed(1)}<small>km</small></div>${tag(vT,vk<1?3:vk<4?2:0)}<p class="hint">${vk<4?'視線受限，行車請留意':'視野開闊'}</p>`),
+ card('pres','氣壓',nl(d.pres)?na('無資料'):`<div class="v">${Math.round(d.pres)}<small>hPa</small></div>${tag(pT,d.pres<1000?2:0)}<p class="hint">${d.pres<1000?'氣壓偏低，天氣較不穩定':'氣壓穩定'}</p>`)].join('');
+ $('#upd').textContent='資料來源 Open-Meteo・更新於 '+hm(Intl.DateTimeFormat().resolvedOptions().timeZone,new Date(d.ts))+'・當地時間 '+hm(d.tz);
+}
+
+/* states */
+function showState(kind,msg){const s=$('#state');if(!kind){s.hidden=true;return}s.hidden=false;
+ s.innerHTML=kind==='loading'?`<div class="sk" style="width:90px;height:90px;border-radius:50%"></div><div class="sk" style="width:150px;height:72px"></div><div class="sk" style="width:200px;height:18px"></div><p>正在取得天氣資料…</p>`:`${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.500h.01"/>')}<p>${msg}</p><button class="btn" id="retry">重試</button><br><button class="btn" id="srch" style="background:var(--glass2);color:var(--fg)">搜尋其他城市</button>`;
+ if(kind!=='loading'){$('#retry').onclick=()=>refresh(true);$('#srch').onclick=openCities}}
+function banner(m,b,f){$('#bmsg').textContent=m;$('#bbtn').textContent=b;$('#bbtn').onclick=f;$('#banner').classList.add('on')}
+const hideBanner=()=>$('#banner').classList.remove('on');
+let busy=false;
+async function refresh(force=true){
+ if(busy)return;busy=true;const p=$('#ptr');if(force){p.style.height='42px';p.textContent='更新中…'}
+ if(!S.cache[S.cur])showState('loading');
+ try{await load(cityOf(S.cur),force);hideBanner();showState(null)}
+ catch(e){const d=S.cache[S.cur],m=errMsg(e);
+  if(d){banner(`${m}。目前顯示 ${hm(Intl.DateTimeFormat().resolvedOptions().timeZone,new Date(d.ts))} 的快取資料`,'重試',()=>refresh(true));showState(null)}
+  else showState('error','無法取得天氣資料：'+m)}
+ render();p.style.height='0';busy=false;
+}
+function locate(){
+ if(!navigator.geolocation)return locFail();
+ banner('正在取得位置…','取消',hideBanner);
+ navigator.geolocation.getCurrentPosition(pos=>{hideBanner();
+  const c=mk('目前位置','座標 '+pos.coords.latitude.toFixed(2)+', '+pos.coords.longitude.toFixed(2),+pos.coords.latitude.toFixed(2),+pos.coords.longitude.toFixed(2));c.id='gps';
+  S.saved=S.saved.filter(x=>x.id!=='gps');S.saved.unshift(c);S.cur='gps';delete S.cache.gps;save();render();refresh(true)},locFail,{timeout:8000,maximumAge:3e5});
+}
+function locFail(){banner('無法取得位置，請開啟定位權限，或手動搜尋城市','搜尋城市',openCities)}
+
+/* cities */
+function setCur(c){if(!S.saved.some(x=>x.id===c.id))S.saved.push(c);S.cur=c.id;save();closeCities();render();hideBanner();refresh(false)}
+function openCities(){$('#main').style.display='none';$('#cities').style.display='block';$('#q').value='';drawSearch();drawSaved();scrollTo(0,0);
+ S.saved.forEach(c=>{if(!S.cache[c.id]||Date.now()-S.cache[c.id].ts>6e5)load(c,true).then(drawSaved).catch(()=>{})})}
+function closeCities(){$('#cities').style.display='none';$('#main').style.display='block';render()}
+function row(c,extra){return`<div class="glass cr"><button class="main" data-add="${c.id}"><span class="nm">${c.n}<small>${c.sub||''}</small></span>${extra}</button></div>`}
+let found=[],qt;
+function drawSearch(msg){
+ const q=$('#q').value.trim(),el=$('#results');
+ if(msg){el.innerHTML=`<div class="empty">${msg}</div>`;return}
+ const list=q?found:PRESET.filter(p=>!S.saved.some(s=>s.id===p.id));
+ el.innerHTML=(q?'':'<div class="sec">熱門城市</div>')+(list.length?list.map(c=>row(c,S.saved.some(s=>s.id===c.id)?'<span class="add" style="color:var(--sub)">已儲存</span>':'<span class="add">加入</span>')).join(''):q?'<div class="empty">找不到符合的地點<br>試試其他關鍵字或英文名稱</div>':'');
+ el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>setCur(list.find(c=>c.id===b.dataset.add)));
+}
+$('#q').oninput=()=>{clearTimeout(qt);const q=$('#q').value.trim();if(!q){found=[];return drawSearch()}
+ drawSearch('搜尋中…');
+ qt=setTimeout(async()=>{try{const r=await j(`${GEO}?name=${encodeURIComponent(q)}&count=8&language=zh&format=json`);
+  if($('#q').value.trim()!==q)return;
+  found=(r.results||[]).map(x=>mk(x.name,[x.admin1,x.country].filter(Boolean).join('，'),+x.latitude.toFixed(2),+x.longitude.toFixed(2)));drawSearch()}
+  catch(e){drawSearch('搜尋失敗：'+errMsg(e))}},350)};
+function drawSaved(){
+ $('#saved').innerHTML=S.saved.map((c,i)=>{const d=S.cache[c.id];
+  return`<div class="glass cr${c.id===S.cur?' cur':''}"><button class="main" data-pick="${c.id}"><span class="nm">${c.n}<small>${d?'當地 '+hm(d.tz)+'・':''}${c.sub||''}</small></span>${d?ic(d.c,d.n)+`<span class="t">${T(d.t)}°</span>`:'<span class="t" style="color:var(--sub)">—</span>'}</button><button class="ib" data-up="${i}" aria-label="上移" ${i?'':'disabled'}>${svg('<path d="M12 19V6M6.500 11.500L12 6l5.500 5.500"/>')}</button><button class="ib" data-dn="${i}" aria-label="下移" ${i<S.saved.length-1?'':'disabled'}>${svg('<path d="M12 5v13M6.500 12.500L12 18l5.500-5.500"/>')}</button><button class="ib" data-del="${i}" aria-label="刪除 ${c.n}">${svg('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button></div>`}).join('')||'<div class="empty">尚未儲存任何城市<br>從上方搜尋並加入</div>';
+}
+$('#saved').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.pick)return setCur(S.saved.find(c=>c.id===D.pick));
+ const sw=(i,k)=>{[S.saved[i],S.saved[k]]=[S.saved[k],S.saved[i]];save();drawSaved()};
+ if(D.up)return sw(+D.up,+D.up-1);if(D.dn)return sw(+D.dn,+D.dn+1);
+ if(D.del!=null){const c=S.saved[+D.del];S.saved.splice(+D.del,1);delete S.cache[c.id];
+  if(!S.saved.length)S.saved.push(PRESET[0]);if(!S.saved.some(x=>x.id===S.cur)){S.cur=S.saved[0].id;refresh(false)}save();drawSaved();drawSearch()}});
+$('#days').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;const o=r.parentElement.classList.toggle('open');r.setAttribute('aria-expanded',o)});
+$('#locBtn').onclick=openCities;$('#back').onclick=closeCities;$('#gps').onclick=locate;$('#rf').onclick=()=>refresh(true);
+$('#uC').onclick=()=>{S.unit='C';save();render()};$('#uF').onclick=()=>{S.unit='F';save();render()};
+
+/* pull to refresh */
+let y0=null;
+addEventListener('touchstart',e=>{y0=scrollY<=0&&$('#main').style.display!=='none'?e.touches[0].clientY:null},{passive:true});
+addEventListener('touchmove',e=>{if(y0==null||busy)return;const d=(e.touches[0].clientY-y0)/2;if(d>0){const p=$('#ptr');p.style.transition='none';p.style.height=Math.min(d,64)+'px';p.textContent=d>=48?'放開以更新':'下拉更新'}},{passive:true});
+addEventListener('touchend',()=>{if(y0==null)return;y0=null;const p=$('#ptr');p.style.transition='';if(parseInt(p.style.height)>=48)refresh(true);else if(!busy)p.style.height='0'});
+addEventListener('online',()=>refresh(true));
+
+render();
+refresh(false);
+</script>
+</body>
+</html>
