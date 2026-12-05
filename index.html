@@ -129,6 +129,20 @@ svg.big{stroke-width:1.1}svg.big path,svg.big circle{fill:currentColor;fill-opac
 .hr{flex:0 0 76px;min-height:68px;justify-content:center;text-align:center;line-height:1.3;gap:6px}
 .dd{grid-template-columns:1fr 1fr!important}.dd p{grid-column:1/-1;font-size:13px;line-height:1.55;color:var(--sub);padding:2px 2px 0}
 .txt{white-space:pre-line;font-size:14px;line-height:1.7;color:var(--sub)}.txt b{display:block;color:var(--fg);margin-top:10px;font-size:13px}.txt b:first-child{margin-top:0}
+.hours{position:relative}
+.scope{font-size:14px;font-weight:600;color:var(--sub)}.hero .temp{margin-top:2px}
+.cond small{font-size:13px;font-weight:500;color:var(--sub);margin-left:8px}
+.sumline{font-size:13px;line-height:1.5;color:var(--sub);margin:-4px 0 10px}.sumline b{color:var(--fg);font-variant-numeric:tabular-nums}
+.hr{flex:0 0 84px;gap:7px}.hr b{font-size:20px;font-weight:600}.hr>span:first-child{padding:0 6px}
+.tb{align-self:stretch;margin:0 14px;height:4px;border-radius:2px;position:relative;background:linear-gradient(90deg,#5bb4f0,#f4c542,#ee7b3b)}
+.tb i{position:absolute;top:-3px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--fg);border:2px solid var(--bg2)}
+.hr.now .tb i{background:var(--bg2);border-color:var(--fg)}
+.row{grid-template-columns:56px 28px 44px 1fr}
+.dn{display:flex;flex-direction:column;line-height:1.25}.dn b{font-weight:600}.dn small{font-size:12px;color:var(--sub)}
+.pc{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--sub)}.pc:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d)}
+.bar b{position:absolute;top:-3.5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--fg);border:2px solid var(--bg2);box-shadow:0 0 0 1px var(--line)}
+.badge{margin-left:auto;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--glass2);color:var(--sub);white-space:nowrap}
+.grid .card{min-height:168px}
 </style>
 </head>
 <body>
@@ -148,12 +162,12 @@ svg.big{stroke-width:1.1}svg.big path,svg.big circle{fill:currentColor;fill-opac
  <div id="dash" hidden>
   <section class="hero">
    <span class="ic" id="hIcon"></span>
-   <div><div class="temp" id="hTemp"></div><div class="cond" id="hCond"></div><div class="meta" id="hMeta"></div></div>
+   <div><div class="scope" id="hScope"></div><div class="temp" id="hTemp"></div><div class="cond" id="hCond"></div><div class="meta" id="hMeta"></div></div>
   </section>
   <div class="warn" id="warn"></div>
   <div class="layout">
    <div>
-    <section class="glass card"><h2><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>各區即時氣溫</h2><div class="hours" id="hours"></div></section>
+    <section class="glass card"><h2><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>各區即時氣溫</h2><div class="sumline" id="sumline"></div><div class="hours" id="hours"></div></section>
     <section class="glass card"><h2><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>未來 9 天</h2><div id="days"></div></section>
     <section class="glass card" id="flw"></section>
    </div>
@@ -180,6 +194,7 @@ let S={unit:'C',cur:DEF[0],saved:DEF.slice(),cache:null};
 try{const o=JSON.parse(localStorage.getItem('hko1')||'null');if(o&&o.saved&&o.saved.length)S=Object.assign(S,o)}catch(e){}
 const save=()=>{try{localStorage.setItem('hko1',JSON.stringify(S))}catch(e){}};
 if(!S.saved.includes(S.cur))S.cur=S.saved[0];
+if(!validCache(S.cache))S.cache=null;
 
 /* icons */
 const CL='<path d="M7 18.500h10.200a3.900 3.900 0 0 0 .6-7.700 5.600 5.600 0 0 0-10.800 1.300A3.300 3.300 0 0 0 7 18.500z"/>';
@@ -198,25 +213,52 @@ const ic=(c,n,big)=>svg(IC[wx(c)[1]](n),big?'big':'');
 const D_ICON={uv:SUN,hum:'<path d="M12 3.500c3 4 6 6.600 6 10.200a6 6 0 0 1-12 0c0-3.600 3-6.200 6-10.200z"/>',wind:'<path d="M3 9h10a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7"/>',vis:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',rain:IC.rain(),sun:'<path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 7v3M5 11l1.500 1.500M19 11l-1.500 1.500"/>',doc:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>'};
 
 /* data layer: Hong Kong Observatory Open Data (no key required) */
-async function j(url){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error('天文台服務回應錯誤（'+r.status+'）');return await r.json()}finally{clearTimeout(t)}}
-const errMsg=e=>e.name==='AbortError'?'連線逾時':e instanceof TypeError?'無法連線至天文台服務，請檢查網路':e.message||'未知錯誤';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function j(url,retry=0){
+ for(let a=0;;a++){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);
+  try{const r=await fetch(url,{signal:ac.signal});if(!r.ok){const er=new Error('天文台服務回應錯誤（'+r.status+'）');er.status=r.status;throw er}return await r.json()}
+  catch(e){if(a>=retry||(e.status&&e.status<500))throw e;await sleep(700*(a+1))}
+  finally{clearTimeout(t)}}}
+const errMsg=e=>e.name==='AbortError'?'連線逾時':e instanceof TypeError?'無法連線至天文台服務，請檢查網路':e instanceof SyntaxError?'天文台回傳內容無法解析':e.message||'未知錯誤';
+const pad=n=>String(n).padStart(2,'0');
+const hhmm=v=>{const m=/^(\d{1,2}):?(\d{2})$/.exec(String(v==null?'':v).trim());return m?pad(+m[1])+':'+m[2]:null};
+const near=(p,list)=>(list||[]).find(x=>x.p===p)||(list||[]).find(x=>x.p&&p&&(p.startsWith(x.p)||x.p.startsWith(p)||p.includes(x.p)||x.p.includes(p)))||null;
+const table=o=>o&&Array.isArray(o.fields)&&Array.isArray(o.data)?{f:o.fields.map(String),d:o.data}:null;
+const colOf=(t,re,fb)=>{const i=t.f.findIndex(x=>re.test(x));return i>=0?i:fb};
+function parseSun(sr,ymd){const t=table(sr);if(!t)return null;
+ const row=t.d.find(r=>String(r[0]).replace(/\D/g,'').slice(0,8)===ymd)||(t.d.length===1?t.d[0]:null);if(!row)return null;
+ const rise=hhmm(row[colOf(t,/rise|日出/i,1)]),set=hhmm(row[colOf(t,/set|日落/i,3)]);return rise||set?{rise,set}:null}
+function parseVis(vs){const t=table(vs);if(!t)return null;
+ const ci=colOf(t,/visib|能見/i,t.f.length-1),si=colOf(t,/station|站|地點/i,1),hd=t.f[ci],out=[];
+ t.d.forEach(r=>{let raw=String(r[ci]==null?'':r[ci]),n=parseFloat(raw.replace(/,/g,''));if(!isFinite(n)||n<0)return;
+  const u=hd+' '+raw;if(!/km|公里|千米/i.test(u)&&/\(m\)|\bm\b|米/i.test(u))n/=1000;
+  const p=String(r[si]||'').trim();if(p)out.push({p,v:n})});
+ return out.length?out:null}
 async function fetchWx(){
- const L='&lang=tc',W=BASE+'weather.php?dataType=',[y,m,d]=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Hong_Kong'}).format(new Date()).split('-').map(Number);
- const [r,f,fl,ws,vs,sr]=await Promise.all([j(W+'rhrread'+L),j(W+'fnd'+L),j(W+'flw'+L).catch(()=>null),j(W+'warnsum'+L).catch(()=>null),
-  j(BASE+'opendata.php?dataType=LTMV&lang=tc&rformat=json').catch(()=>null),j(BASE+`opendata.php?dataType=SRS&rformat=json&year=${y}&month=${m}&day=${d}`).catch(()=>null)]);
- const temps=((r.temperature||{}).data||[]).map(x=>({p:x.place,v:+x.value}));
+ const L='&lang=tc',W=BASE+'weather.php?dataType=',ymd=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Hong_Kong'}).format(new Date()).replace(/-/g,'');
+ const miss=[],opt=(k,p)=>p.catch(()=>{miss.push(k);return null});
+ const [r,f,fl,ws,vs,sr]=await Promise.all([j(W+'rhrread'+L,1),j(W+'fnd'+L,1),opt('flw',j(W+'flw'+L)),opt('warn',j(W+'warnsum'+L)),
+  opt('vis',j(BASE+'opendata.php?dataType=LTMV&lang=tc&rformat=json')),opt('sun',j(BASE+`opendata.php?dataType=SRS&rformat=json&year=${ymd.slice(0,4)}&month=${+ymd.slice(4,6)}&day=${+ymd.slice(6)}`))]);
+ if(!r||!r.temperature||!Array.isArray(r.temperature.data))throw new Error('天文台回傳資料格式異常（即時天氣）');
+ if(!f||!Array.isArray(f.weatherForecast))throw new Error('天文台回傳資料格式異常（9 天預報）');
+ const temps=r.temperature.data.map(x=>({p:x.place,v:parseFloat(x.value)})).filter(x=>x.p&&isFinite(x.v));
  if(!temps.length)throw new Error('天文台暫無氣溫資料');
- const hd=(r.humidity||{}).data||[],hum=hd.find(x=>x.place==='香港天文台')||hd[0],uvd=((r.uvindex||{}).data||[])[0],
- rv=((r.rainfall||{}).data||[]).map(x=>+x.max).filter(x=>!isNaN(x));
- let vis=null;if(vs&&vs.data&&vs.data.length){let k=(vs.fields||[]).findIndex(x=>/visib|能見/i.test(x));const a=vs.data.map(row=>parseFloat(String(row[k>=0?k:row.length-1]).replace(/[^\d.]/g,''))).filter(n=>!isNaN(n));if(a.length)vis=a.reduce((s,x)=>s+x,0)/a.length}
- let rise=null,set=null;if(sr&&sr.data&&sr.data[0]){const t=sr.data[0].filter(x=>/^\d{1,2}:\d{2}$/.test(x));rise=t[0]||null;set=t[2]||t[1]||null}
- return{ts:Date.now(),upd:r.updateTime||'',temps,icon:(r.icon||[])[0],hum:hum&&!isNaN(+hum.value)?{p:hum.place,v:+hum.value}:null,
- uv:uvd&&uvd.value!==''&&!isNaN(+uvd.value)?{v:+uvd.value,d:uvd.desc}:null,rain:rv.length?Math.max(...rv):null,
- warn:ws?Object.values(ws).filter(w=>w&&w.name&&w.actionCode!=='CANCEL').map(w=>w.name+(w.type?'（'+w.type+'）':'')):[],
- days:(f.weatherForecast||[]).map(x=>({d:x.forecastDate,wk:x.week,c:x.ForecastIcon,txt:x.forecastWeather,wind:x.forecastWind,hi:(x.forecastMaxtemp||{}).value,lo:(x.forecastMintemp||{}).value,rh:(x.forecastMaxrh||{}).value,rl:(x.forecastMinrh||{}).value,psr:x.PSR})),
- fl:fl&&{gs:fl.generalSituation,fd:fl.forecastDesc,ol:fl.outlook,tc:fl.tcInfo,fp:fl.forecastPeriod},vis,rise,set};
+ const hums=((r.humidity||{}).data||[]).map(x=>({p:x.place,v:parseFloat(x.value)})).filter(x=>x.p&&isFinite(x.v)),
+ uvd=((r.uvindex||{}).data||[]).find(x=>isFinite(parseFloat(x.value))),
+ rains=((r.rainfall||{}).data||[]).filter(x=>String(x.main).toUpperCase()!=='TRUE'&&x.max!==''&&x.max!=null).map(x=>({p:x.place,v:parseFloat(x.max)})).filter(x=>x.p&&isFinite(x.v));
+ const sun=parseSun(sr,ymd),vis=parseVis(vs);
+ if(sr&&!sun)miss.push('sun');if(vs&&!vis)miss.push('vis');
+ return{v:2,ts:Date.now(),upd:r.updateTime||'',temps,hums,icon:(r.icon||[])[0],
+ uv:uvd?{v:parseFloat(uvd.value),d:uvd.desc,p:uvd.place}:null,rains,vis,rise:sun&&sun.rise,set:sun&&sun.set,miss,
+ warn:ws?Object.values(ws).filter(w=>w&&w.name&&w.actionCode!=='CANCEL').map(w=>w.name+(w.type?'（'+w.type+'）':'')):null,
+ days:f.weatherForecast.map(x=>({d:String(x.forecastDate||''),wk:x.week,c:x.ForecastIcon,txt:x.forecastWeather,wind:x.forecastWind,hi:(x.forecastMaxtemp||{}).value,lo:(x.forecastMintemp||{}).value,rh:(x.forecastMaxrh||{}).value,rl:(x.forecastMinrh||{}).value,psr:x.PSR})),
+ fl:fl&&{gs:fl.generalSituation,fd:fl.forecastDesc,ol:fl.outlook,tc:fl.tcInfo,fp:fl.forecastPeriod}};
 }
-async function load(force){const e=S.cache;if(!force&&e&&Date.now()-e.ts<6e5)return e;S.cache=await fetchWx();save();return S.cache}
+const validCache=c=>!!(c&&c.v===2&&Array.isArray(c.temps)&&c.temps.length&&Array.isArray(c.days));
+async function load(force){const e=S.cache;if(!force&&validCache(e)&&Date.now()-e.ts<6e5)return e;
+ if(navigator.onLine===false)throw new Error('目前處於離線狀態');
+ S.cache=await fetchWx();save();return S.cache}
 
 /* helpers */
 const nl=v=>v==null||v===''||isNaN(v);
@@ -224,45 +266,62 @@ const T=c=>nl(c)?'—':Math.round(S.unit==='F'?c*9/5+32:c);
 const COL=['#4cc38a','#e6c229','#f08c3a','#e5534b','#a259d9'];
 const lv=(v,cuts)=>{const i=cuts.findIndex(x=>v<=x);return i<0?cuts.length:i};
 const theme=d=>{if(night(d.icon))return'night';const k=wx(d.icon)[1];return k==='clear'||k==='partly'?'sun':k==='cloud'||k==='fog'?'cloud':'rain'};
-const card=(id,title,body)=>`<div class="glass card"><h2>${svg(D_ICON[id])}${title}</h2>${body}</div>`;
+const card=(id,title,body,badge)=>`<div class="glass card"><h2>${svg(D_ICON[id])}${title}${badge?`<span class="badge">${esc(badge)}</span>`:''}</h2>${body}</div>`;
 const tag=(t,i)=>`<span class="tag" style="--d:${COL[i]}">${t}</span>`;
 const na=m=>`<div class="v na">未提供</div><p class="hint">${m}</p>`;
 const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
 const hkTime=iso=>iso?iso.slice(11,16):'—';
 
+const PSRI={'低':0,'中低':0,'中':1,'中高':2,'高':3},MISS={vis:'能見度',sun:'日出日落',flw:'天氣概況',warn:'天氣警告'};
+let sel0=false;
+const ago=ts=>{const m=Math.round((Date.now()-ts)/6e4);return m<1?'剛剛':m<60?m+' 分鐘前':Math.floor(m/60)+' 小時前'};
 function render(){
  const d=S.cache;
  $('#cityName').textContent=S.cur;
  $('#uC').setAttribute('aria-pressed',S.unit==='C');$('#uF').setAttribute('aria-pressed',S.unit==='F');
  $('#dash').hidden=!d;
  if(!d)return;
- const th=theme(d);document.documentElement.dataset.th=th;
+ const miss=d.miss||[],fail=k=>miss.includes(k),th=theme(d);
+ document.documentElement.dataset.th=th;
  document.querySelector('meta[name=theme-color]').content=({sun:'#f0a363',cloud:'#b6c3d2',rain:'#1c2632',night:'#080c20'})[th];
- const me=d.temps.find(x=>x.p===S.cur),t0=d.days[0]||{};
+ const me=d.temps.find(x=>x.p===S.cur),t0=d.days[0]||{},hum=near(S.cur,d.hums)||(d.hums||[]).find(x=>x.p==='香港天文台')||(d.hums||[])[0]||null;
+ /* hero: district observation vs territory-wide forecast, labelled separately */
+ $('#hScope').textContent=me?S.cur+'・氣象站實測':S.cur+'・目前無此站數據';
  $('#hIcon').innerHTML=ic(d.icon,night(d.icon),1);
  $('#hTemp').textContent=T(me&&me.v)+'°';
- $('#hCond').textContent=wx(d.icon)[0];
- $('#hMeta').innerHTML=`<span>最高 <b>${T(t0.hi)}°</b></span><span>最低 <b>${T(t0.lo)}°</b></span><span>濕度 <b>${d.hum?Math.round(d.hum.v)+'%':'—'}</b></span>`;
- $('#warn').innerHTML=d.warn&&d.warn.length?d.warn.map(w=>tag(esc(w),3)).join(''):'';
- $('#hours').innerHTML=d.temps.map(x=>`<button class="hr${x.p===S.cur?' now':''}" data-p="${esc(x.p)}" aria-label="${esc(x.p)} ${T(x.v)}°"><span>${esc(x.p)}</span><b>${T(x.v)}°</b></button>`).join('');
- const hs=d.days.filter(x=>!nl(x.hi)&&!nl(x.lo)),mn=Math.min(...hs.map(x=>x.lo)),mx=Math.max(...hs.map(x=>x.hi)),sp=(mx-mn)||1;
+ $('#hCond').innerHTML=esc(wx(d.icon)[0])+'<small>全港天氣</small>';
+ $('#hMeta').innerHTML=`<span>全港今日 最高 <b>${T(t0.hi)}°</b> 最低 <b>${T(t0.lo)}°</b></span>${hum?`<span>${esc(hum.p)}濕度 <b>${Math.round(hum.v)}%</b></span>`:''}`;
+ $('#warn').innerHTML=d.warn&&d.warn.length?d.warn.map(w=>tag(esc(w),3)).join(''):fail('warn')?tag('天氣警告資料暫時無法取得',1):'';
+ /* per-district strip */
+ const vs=d.temps.map(x=>x.v),tmn=Math.min(...vs),tmx=Math.max(...vs),tsp=(tmx-tmn)||1,hi=d.temps[vs.indexOf(tmx)],lo=d.temps[vs.indexOf(tmn)];
+ $('#sumline').innerHTML=`全港最高 <b>${T(tmx)}°</b> ${esc(hi.p)}・最低 <b>${T(tmn)}°</b> ${esc(lo.p)}・共 ${d.temps.length} 個氣象站`;
+ const hE=$('#hours'),sl=hE.scrollLeft;
+ hE.innerHTML=d.temps.map(x=>`<button class="hr${x.p===S.cur?' now':''}" data-p="${esc(x.p)}" aria-label="${esc(x.p)} ${T(x.v)}度"><span>${esc(x.p)}</span><b>${T(x.v)}°</b><span class="tb"><i style="left:${(x.v-tmn)/tsp*100}%"></i></span></button>`).join('');
+ hE.scrollLeft=sl;
+ if(!sel0){const n=hE.querySelector('.now');if(n&&hE.clientWidth)hE.scrollLeft=Math.max(0,n.offsetLeft-(hE.clientWidth-n.offsetWidth)/2);sel0=true}
+ /* 9-day */
+ const hs=d.days.filter(x=>isFinite(parseFloat(x.hi))&&isFinite(parseFloat(x.lo))),all=hs.flatMap(x=>[+x.lo,+x.hi]).concat(me?[me.v]:[]),mn=Math.min(...all),mx=Math.max(...all),sp=(mx-mn)||1;
  const open=[...document.querySelectorAll('.day.open')].map(e=>e.dataset.i);
- $('#days').innerHTML=d.days.map((x,i)=>{const ok=!nl(x.hi)&&!nl(x.lo),l=ok?(x.lo-mn)/sp*100:0,w=ok?Math.max((x.hi-x.lo)/sp*100,6):0,bp=w<100?l/(100-w)*100:0,o=open.includes(String(i));
-  const wk=(x.wk||'').replace('星期','週');
-  return`<div class="day${o?' open':''}" data-i="${i}"><button class="row" aria-expanded="${o}"><span>${i?esc(wk):'今天'}</span>${ic(x.c,false)}<span class="pp">${esc(x.psr||'')}</span><span class="rg"><span>${T(x.lo)}°</span><span class="bar">${ok?`<i style="left:${l}%;width:${w}%;background-size:${10000/w}% 100%;background-position:${bp}% 0"></i>`:''}</span><span>${T(x.hi)}°</span></span></button><div class="det"><div><div class="dd"><div>${esc(x.d.slice(4,6)+'/'+x.d.slice(6))}<b>降雨概率 ${esc(x.psr||'—')}</b></div><div>相對濕度<b>${nl(x.rl)?'—':x.rl}–${nl(x.rh)?'—':x.rh}%</b></div><p>${esc(x.txt||'')}</p><p>風：${esc(x.wind||'未提供')}</p></div></div></div></div>`}).join('')||'<div class="empty">暫無預報資料</div>';
- const uvI=d.uv?lv(Math.round(d.uv.v),[2,5,7,10]):0,uvT=['低','中','高','甚高','極高'][uvI],
- hT=d.hum?(d.hum.v<30?'乾燥':d.hum.v<=60?'舒適':d.hum.v<=80?'偏濕':'潮濕'):'',
- rI=d.rain==null?0:d.rain>=30?3:d.rain>=1?1:0;
+ $('#days').innerHTML=d.days.map((x,i)=>{const ok=isFinite(parseFloat(x.hi))&&isFinite(parseFloat(x.lo)),l=ok?(x.lo-mn)/sp*100:0,w=ok?Math.max((x.hi-x.lo)/sp*100,6):0,bp=w<100?l/(100-w)*100:0,o=open.includes(String(i)),pi=PSRI[x.psr]==null?0:PSRI[x.psr],
+  wk=(x.wk||'').replace('星期','週'),dt=x.d.length===8?x.d.slice(4,6)+'/'+x.d.slice(6):'';
+  return`<div class="day${o?' open':''}" data-i="${i}"><button class="row" aria-expanded="${o}"><span class="dn"><b>${i?esc(wk):'今天'}</b><small>${dt}</small></span>${ic(x.c,false)}<span class="pc" style="--d:${COL[pi]}" title="降雨概率">${esc(x.psr||'—')}</span><span class="rg"><span>${T(x.lo)}°</span><span class="bar">${ok?`<i style="left:${l}%;width:${w}%;background-size:${10000/w}% 100%;background-position:${bp}% 0"></i>`:''}${i===0&&me?`<b style="left:${(me.v-mn)/sp*100}%"></b>`:''}</span><span>${T(x.hi)}°</span></span></button><div class="det"><div><div class="dd"><div>降雨概率<b>${esc(x.psr||'—')}</b></div><div>相對濕度<b>${nl(parseFloat(x.rl))?'—':x.rl}–${nl(parseFloat(x.rh))?'—':x.rh}%</b></div><p>${esc(x.txt||'')}</p><p>風：${esc(x.wind||'未提供')}</p></div></div></div></div>`}).join('')||'<div class="empty">暫無預報資料</div>';
+ if(me&&hs.length)$('#days').insertAdjacentHTML('beforeend',`<p class="hint" style="margin-top:10px">今天一列的圓點為「${esc(S.cur)}」目前氣溫</p>`);
+ /* detail cards: every card states which station/region the number belongs to */
+ const na2=(k,m)=>fail(k)?'<div class="v na">暫時無法取得</div><p class="hint">天文台服務暫無回應，稍後重試</p>':na(m);
+ const uvI=d.uv?lv(Math.round(d.uv.v),[2,5,7,10]):0,hT=hum?(hum.v<30?'乾燥':hum.v<=60?'舒適':hum.v<=80?'偏濕':'潮濕'):'';
+ const rm=near(S.cur,d.rains),rains=d.rains||[],rV=rm?rm.v:rains.length?Math.max(...rains.map(x=>x.v)):null,rS=rm?rm.p:'全港最高',rI=rV==null?0:rV>=30?3:rV>=1?1:0;
+ const vm=near(S.cur,d.vis),vl=d.vis||[],vV=vm?vm.v:vl.length?vl.reduce((s,x)=>s+x.v,0)/vl.length:null,vS=vm?vm.p:'全港平均',vR=!vm&&vl.length>1?`範圍 ${Math.min(...vl.map(x=>x.v)).toFixed(1)}–${Math.max(...vl.map(x=>x.v)).toFixed(1)} km`:'10 分鐘平均',
+ vT=vV==null?'':vV<1?'極低':vV<4?'偏低':vV<10?'普通':'良好';
  $('#grid').innerHTML=[
- card('uv','紫外線指數',d.uv?`<div class="v">${Math.round(d.uv.v)}</div>${tag(esc(d.uv.d||uvT),uvI)}<div class="meter" style="margin-top:12px"><i style="left:${Math.min(d.uv.v/12*100,100)}%"></i></div><p class="hint">${d.uv.v>=6?'外出建議防曬並戴帽':'一般情況無需特別防護'}（京士柏）</p>`:na('夜間或天文台暫無紫外線數據')),
- card('hum','相對濕度',d.hum?`<div class="v">${Math.round(d.hum.v)}<small>%</small></div>${tag(hT,d.hum.v>80||d.hum.v<30?2:0)}<p class="hint">${esc(d.hum.p)}${nl(t0.rl)?'':'・今日預測 '+t0.rl+'–'+t0.rh+'%'}</p>`:na('暫無濕度數據')),
- card('wind','風',`<div class="v na">僅有預報</div><p class="hint">${esc(t0.wind||'未提供')}</p><p class="hint">天文台開放資料未包含即時風速與風向。</p>`),
- card('vis','能見度',d.vis==null?na('暫無能見度數據'):`<div class="v">${d.vis>=10?Math.round(d.vis):d.vis.toFixed(1)}<small>km</small></div>${tag(d.vis<1?'極低':d.vis<4?'偏低':d.vis<10?'普通':'良好',d.vis<1?3:d.vis<4?2:0)}<p class="hint">各氣象站 10 分鐘平均</p>`),
- card('rain','雨量',d.rain==null?na('暫無雨量數據'):`<div class="v">${d.rain}<small>mm</small></div>${tag(d.rain>=30?'大雨':d.rain>=1?'有雨':'無雨',rI)}<p class="hint">過去一小時各區最高雨量${t0.psr?'・今日降雨概率 '+esc(t0.psr):''}</p>`),
- card('sun','日出與日落',d.rise||d.set?`<div class="v" style="font-size:28px">${d.rise||'—'}<small>日出</small></div><div class="v" style="font-size:28px;margin-top:4px">${d.set||'—'}<small>日落</small></div><p class="hint">香港時間</p>`:na('暫無日出日落數據'))].join('');
+ card('uv','紫外線指數',d.uv?`<div class="v">${Math.round(d.uv.v)}</div>${tag(esc(d.uv.d||['低','中','高','甚高','極高'][uvI]),uvI)}<div class="meter" style="margin-top:12px"><i style="left:${Math.min(d.uv.v/12*100,100)}%"></i></div><p class="hint">${d.uv.v>=6?'外出建議防曬並戴帽':'一般情況無需特別防護'}</p>`:na('夜間或天文台暫無紫外線數據'),d.uv&&d.uv.p||'京士柏'),
+ card('hum','相對濕度',hum?`<div class="v">${Math.round(hum.v)}<small>%</small></div>${tag(hT,hum.v>80||hum.v<30?2:0)}<p class="hint">${nl(parseFloat(t0.rl))?'':'全港今日預測 '+t0.rl+'–'+t0.rh+'%'}</p>`:na('暫無濕度數據'),hum&&hum.p),
+ card('wind','風',`<div class="v na">僅有預報</div><p class="hint">${esc(t0.wind||'未提供')}</p><p class="hint">開放資料未包含即時風速與風向</p>`,'全港預報'),
+ card('vis','能見度',vV==null?na2('vis','暫無能見度數據'):`<div class="v">${vV>=10?Math.round(vV):vV.toFixed(1)}<small>km</small></div>${tag(vT,vV<1?3:vV<4?2:0)}<p class="hint">${vR}</p>`,vV==null?'':vS),
+ card('rain','過去一小時雨量',rV==null?na('暫無雨量數據'):`<div class="v">${rV}<small>mm</small></div>${tag(rV>=30?'大雨':rV>=1?'有雨':'無雨',rI)}<p class="hint">${t0.psr?'全港今日降雨概率 '+esc(t0.psr):'各區雨量站'}</p>`,rV==null?'':rS),
+ card('sun','日出與日落',d.rise||d.set?`<div class="v" style="font-size:28px">${d.rise||'—'}<small>日出</small></div><div class="v" style="font-size:28px;margin-top:4px">${d.set||'—'}<small>日落</small></div><p class="hint">香港時間</p>`:na2('sun','暫無日出日落數據'),'全港')].join('');
  const f=d.fl,P=(h,t)=>t?`<b>${h}</b>${esc(t)}`:'';
- $('#flw').innerHTML=`<h2>${svg(D_ICON.doc)}天氣概況</h2>`+(f?`<div class="txt">${P('概況',f.gs)}${P(f.fp||'預報',f.fd)}${P('展望',f.ol)}${P('熱帶氣旋',f.tc)}</div>`:'<div class="empty">暫無天氣概況</div>');
- $('#upd').innerHTML=`資料來源：香港天文台開放數據・發布於 ${hkTime(d.upd)}（香港時間）<br>即時風速、氣壓、體感溫度、空氣品質與逐小時預報，天文台開放資料未提供`;
+ $('#flw').innerHTML=`<h2>${svg(D_ICON.doc)}天氣概況<span class="badge">全港</span></h2>`+(f?`<div class="txt">${P('概況',f.gs)}${P(f.fp||'預報',f.fd)}${P('展望',f.ol)}${P('熱帶氣旋',f.tc)}</div>`:fail('flw')?'<div class="empty">暫時無法取得天氣概況</div>':'<div class="empty">暫無天氣概況</div>');
+ $('#upd').innerHTML=`資料來源：香港天文台開放數據・天文台發布 ${hkTime(d.upd)}（香港時間）・本機取得於${ago(d.ts)}${miss.length?`<br>暫時無法取得：${miss.map(k=>MISS[k]).join('、')}`:''}<br>即時風速、氣壓、體感溫度、空氣品質與逐小時預報，天文台開放資料未提供`;
 }
 
 /* states */
@@ -276,16 +335,16 @@ async function refresh(force=true){
  if(busy)return;busy=true;const p=$('#ptr');if(force){p.style.height='42px';p.textContent='更新中…'}
  if(!S.cache)showState('loading');
  try{await load(force);hideBanner();showState(null)}
- catch(e){const m=errMsg(e);
-  if(S.cache){banner(`${m}。目前顯示 ${hkTime(S.cache.upd)} 的快取資料`,'重試',()=>refresh(true));showState(null)}
+ catch(e){const m=errMsg(e),c=S.cache;
+  if(c){banner(`${m}。顯示${ago(c.ts)}取得的快取資料（天文台發布 ${hkTime(c.upd)}）${Date.now()-c.ts>108e5?'，資料可能已過期':''}`,'重試',()=>refresh(true));showState(null)}
   else showState('error','無法取得天文台資料：'+m)}
- render();if($('#cities').style.display==='block')drawSaved();p.style.height='0';busy=false;
+ render();if($('#cities').style.display==='block'){drawSaved();drawSearch()}p.style.height='0';busy=false;
 }
 
 /* places (HKO weather stations) */
 const places=()=>S.cache?S.cache.temps.map(x=>x.p):[];
 const tOf=p=>{const x=S.cache&&S.cache.temps.find(y=>y.p===p);return x?T(x.v)+'°':'—'};
-function setCur(p){if(!S.saved.includes(p))S.saved.push(p);S.cur=p;save();closeCities();render()}
+function setCur(p){sel0=false;if(!S.saved.includes(p))S.saved.push(p);S.cur=p;save();closeCities();render()}
 function openCities(){$('#main').style.display='none';$('#cities').style.display='block';$('#q').value='';drawSearch();drawSaved();scrollTo(0,0)}
 function closeCities(){$('#cities').style.display='none';$('#main').style.display='block';render()}
 function drawSearch(){
@@ -318,6 +377,8 @@ addEventListener('online',()=>refresh(true));
 
 render();
 refresh(false);
+setInterval(()=>{if(!document.hidden)refresh(false)},3e5);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});
 </script>
 </body>
 </html>
