@@ -241,6 +241,20 @@ body{background:var(--bg2);font-feature-settings:"ss01" on,"cv11" on}
 .rain-observation b{display:block;font-size:26px;font-weight:500;margin-top:5px;font-variant-numeric:tabular-nums}
 .rain-note{font-size:12px;color:var(--sub);line-height:1.65;margin-top:10px}
 .rain-note a{color:var(--fg);text-decoration:underline}
+.rain-score{margin-top:10px;padding:12px 13px;border-radius:15px;background:rgba(255,255,255,.10);border:1px solid var(--line);font-size:12px;line-height:1.65}.rain-score strong{display:block;font-size:13px;margin-bottom:4px}.rain-score b{font-variant-numeric:tabular-nums}.rain-score small{display:block;color:var(--sub);margin-top:4px}
+.quality-intro{font-size:12px;color:var(--sub);line-height:1.65;margin:0 0 10px}
+.quality-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.quality-summary>div{min-width:0;padding:11px 9px;border-radius:14px;background:rgba(255,255,255,.09);border:1px solid var(--line)}
+.quality-summary span{display:block;color:var(--sub);font-size:11px;line-height:1.4}
+.quality-summary b{display:block;font-size:20px;font-weight:550;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.quality-scroll{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:14px}
+.quality-table{width:100%;min-width:560px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.quality-table th,.quality-table td{padding:10px 11px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.quality-table th:first-child,.quality-table td:first-child{text-align:left}
+.quality-table thead th{color:var(--sub);font-weight:600;background:rgba(255,255,255,.07)}
+.quality-table tbody tr:last-child td{border-bottom:0}
+.quality-empty{padding:14px;border-radius:14px;background:rgba(255,255,255,.07);font-size:13px;line-height:1.6}
+.quality-foot{font-size:11px;color:var(--sub);line-height:1.65;margin-top:10px}
 @media(min-width:760px){
  .wrap{max-width:920px;padding:24px 34px 72px}
  .hero{min-height:380px;padding:42px 20px 36px}
@@ -286,6 +300,7 @@ body{background:var(--bg2);font-feature-settings:"ss01" on,"cv11" on}
   <section class="glass card" id="todaySummary"><h2><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>今日溫度概覽</h2><div class="today-stats" id="todayStats"></div></section>
   <section class="glass card"><h2><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>逐小時預報（模型資料）</h2><div class="hint" id="hourMeta"></div><div class="hourly" id="hourly"></div></section>
   <section class="glass card" id="rainCompare"><h2><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5c3 4 6 6.6 6 10.2a6 6 0 0 1-12 0c0-3.6 3-6.2 6-10.2z"/></svg>香港天文台雨量觀測</h2><div class="hint" id="rainObsMeta"></div><div id="rainObs"></div></section>
+  <section class="glass card" id="qualityPanel"><h2><svg class="i" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 16v-5M12 16V7M16 16v-8"/></svg>預報品質分析</h2><div id="qualityContent"></div></section>
   <section class="glass card"><h2><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>未來 9 天預報</h2><div class="hint" id="daysMeta"></div><div id="days"></div></section>
   <section class="grid" id="grid"></section>
   <section class="glass card" id="flw"></section>
@@ -308,6 +323,22 @@ const $=s=>document.querySelector(s);
 const API='https://api.open-meteo.com/v1/forecast',GEO_API='https://geocoding-api.open-meteo.com/v1/search',HKO_API='https://data.weather.gov.hk/weatherAPI/opendata/weather.php',HKO_RAIN_API='https://data.weather.gov.hk/weatherAPI/opendata/hourlyRainfall.php?lang=tc',KEY='wx2';
 let W={summary:null,details:[],updatedAt:0,error:false,loading:true};let warningBusy=false;
 let R={data:null,obsTime:'',updatedAt:0,error:false,loading:true};let rainBusy=false;
+/* Local, browser-only rainfall forecast verification. A forecast is kept once, at least 60 minutes before its valid-hour end. */
+const RAIN_LOG_KEY=KEY+'_rain_eval';
+function readRainLog(){try{const a=JSON.parse(localStorage.getItem(RAIN_LOG_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.loc==='string'&&typeof x.time==='string'&&Number.isFinite(x.forecast)&&Number.isFinite(x.issuedAt)).slice(-240):[]}catch(e){return []}}
+let RLOG=readRainLog();
+function saveRainLog(){try{localStorage.setItem(RAIN_LOG_KEY,JSON.stringify(RLOG.slice(-240)))}catch(e){}}
+function logForecasts(){
+ const now=Date.now();let changed=false;
+ (S.cache&&S.cache.locs||[]).forEach(L=>{if(!RAIN_STATIONS[L.n]||!Array.isArray(L.hours))return;L.hours.forEach(h=>{const end=Date.parse(h.time+'+08:00');if(!Number.isFinite(end)||end<now+60*60*1000||h.p==null)return;const key=rainObsTimeKey(h.time);if(!key||RLOG.some(x=>x.loc===L.n&&x.time===key))return;RLOG.push({loc:L.n,time:key,forecast:h.p,probability:h.pp,issuedAt:now,leadMin:Math.round((end-now)/60000)});changed=true})});
+ if(changed){RLOG=RLOG.filter(x=>now-x.issuedAt<=30*864e5).slice(-240);saveRainLog()}
+}
+function evaluateRainObs(data,obsTime){
+ const key=rainObsTimeKey(obsTime);if(!key||!data)return;let changed=false;
+ (S.saved||[]).forEach(L=>{const station=RAIN_STATIONS[L.n];if(!station)return;const row=(data.hourlyRainfall||[]).find(x=>String(x.automaticWeatherStation||'').toLowerCase()===station.toLowerCase());if(!row||row.value==null||String(row.value)==='M'||!Number.isFinite(Number(row.value)))return;const rec=RLOG.find(x=>x.loc===L.n&&x.time===key&&!Number.isFinite(x.actual));if(!rec)return;rec.actual=Number(row.value);rec.error=rec.forecast-rec.actual;rec.absError=Math.abs(rec.error);rec.wet=rec.actual>=0.1;rec.brier=Number.isFinite(rec.probability)?Math.pow(rec.probability/100-(rec.wet?1:0),2):null;rec.verifiedAt=Date.now();changed=true});
+ if(changed){RLOG=RLOG.filter(x=>Date.now()-x.issuedAt<=30*864e5).slice(-240);saveRainLog()}
+}
+function rainScoreFor(loc){const a=RLOG.filter(x=>x.loc===loc&&Number.isFinite(x.actual)&&Number.isFinite(x.absError));if(!a.length)return{n:0,mae:null,bias:null};return{n:a.length,mae:a.reduce((s,x)=>s+x.absError,0)/a.length,bias:a.reduce((s,x)=>s+x.error,0)/a.length}}
 const PRE=[['香港天文台',22.3019,114.1742],['中西區',22.2820,114.1588],['灣仔',22.2764,114.1822],['東區',22.2843,114.2236],['南區',22.2472,114.1588],['油尖旺',22.3118,114.1696],['深水埗',22.3306,114.1622],['九龍城',22.3282,114.1912],['黃大仙',22.3420,114.1950],['觀塘',22.3128,114.2261],['葵青',22.3569,114.1272],['荃灣',22.3715,114.1176],['屯門',22.3908,113.9772],['元朗',22.4455,114.0225],['北區',22.4970,114.1389],['大埔',22.4503,114.1685],['沙田',22.3871,114.1953],['西貢',22.3814,114.2700],['赤鱲角',22.3080,113.9185],['東涌',22.2891,113.9410],['長洲',22.2010,114.0290],['赤柱',22.2183,114.2150]].map(([n,lat,lon])=>({n,lat,lon}));
 const DEF=['香港天文台','沙田','屯門','赤鱲角'].map(n=>PRE.find(x=>x.n===n));
 let S={unit:'C',cur:DEF[0].n,saved:DEF.map(x=>({...x})),cache:null};
@@ -459,6 +490,42 @@ const RAIN_STATIONS={
  '赤柱':'赤柱','南區':'黃竹坑','東區':'筲箕灣','荃灣':'荃灣可觀'
 };
 const rainObsTimeKey=v=>{const m=/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/.exec(String(v||''));return m?m[1]:''};
+function qualityStats(rows){
+ const n=rows.length;if(!n)return{n:0,mae:null,bias:null,agree:null,brier:null,probN:0,meanProb:null,wetRate:null};
+ const err=rows.reduce((a,x)=>a+x.forecast-x.actual,0);
+ const mae=rows.reduce((a,x)=>a+Math.abs(x.forecast-x.actual),0)/n;
+ const agree=rows.filter(x=>(x.forecast>=0.1)===(x.actual>=0.1)).length/n*100;
+ const pr=rows.filter(x=>Number.isFinite(x.probability)&&x.probability>=0&&x.probability<=100);
+ const brier=pr.length?pr.reduce((a,x)=>a+Math.pow(x.probability/100-(x.actual>=0.1?1:0),2),0)/pr.length:null;
+ const meanProb=pr.length?pr.reduce((a,x)=>a+x.probability,0)/pr.length:null;
+ const wetRate=pr.length?pr.filter(x=>x.actual>=0.1).length/pr.length*100:null;
+ return{n,mae,bias:err/n,agree,brier,probN:pr.length,meanProb,wetRate};
+}
+function qualityChecks(){
+ const L=curLoc(S.cache),now=Date.now(),age=ts=>ts?Math.max(0,now-ts):Infinity;
+ return [
+  ['目前天氣模型資料',!!L.cur&&age(L.tsCur)<30*60e3,L.cur?ago(L.tsCur):'未取得'],
+  ['逐小時預報',!!(L.hours&&L.hours.length>=12)&&age(L.tsHours)<30*60e3,L.hours&&L.hours.length?`${L.hours.length} 個時段・${ago(L.tsHours)}`:'未取得'],
+  ['9 天預報',!!(L.days&&L.days.length>=7)&&age(L.tsDays)<6*3600e3,L.days&&L.days.length?`${L.days.length} 日・${ago(L.tsDays)}`:'未取得'],
+  ['天文台警告資料',!!W.updatedAt&&age(W.updatedAt)<30*60e3&&!W.error,W.updatedAt?ago(W.updatedAt):'未取得'],
+  ['天文台雨量觀測',!!R.data&&age(R.updatedAt)<90*60e3&&!R.error,R.updatedAt?ago(R.updatedAt):'未取得']
+ ];
+}
+function renderQualityDashboard(){
+ const el=$('#qualityContent');if(!el)return;
+ const saved=(S.saved||[]).map(x=>x.n),valid=RLOG.filter(x=>saved.includes(x.loc)&&Number.isFinite(x.actual)&&Number.isFinite(x.forecast)&&Number.isFinite(x.leadMin));
+ const all=qualityStats(valid),current=qualityStats(valid.filter(x=>x.loc===S.cur)),checks=qualityChecks(),probStats=qualityStats(valid.filter(x=>Number.isFinite(x.probability)));
+ const fmt=(v,d=2)=>v==null?'—':v.toFixed(d);
+ const metric=(st)=>st.n>=5?`${fmt(st.mae)} mm`:'樣本不足';
+ const bins=[['1–3 小時',60,180],['3–6 小時',180,360],['6–12 小時',360,720],['12 小時以上',720,Infinity]];
+ const rows=saved.map(loc=>({loc,stats:qualityStats(valid.filter(x=>x.loc===loc))})).filter(x=>x.stats.n>0).sort((a,b)=>b.stats.n-a.stats.n);
+ const leadRows=bins.map(([name,min,max])=>({name,stats:qualityStats(valid.filter(x=>x.leadMin>=min&&x.leadMin<max))}));
+ const regionTable=rows.length?`<div class="quality-scroll"><table class="quality-table"><thead><tr><th>地區</th><th>樣本</th><th>平均絕對誤差</th><th>平均偏差</th><th>有雨判斷一致率</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.loc)}</td><td>${x.stats.n}</td><td>${metric(x.stats)}</td><td>${x.stats.n>=5?(x.stats.bias>0?'+':'')+fmt(x.stats.bias)+' mm':'樣本不足'}</td><td>${x.stats.n>=5?fmt(x.stats.agree,0)+'%':'樣本不足'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="quality-empty">尚未有可分析的配對紀錄。網站會在持續開啟並成功取得天氣及天文台雨量資料後，逐步累積樣本。</div>';
+ const leadTable=`<div class="quality-scroll"><table class="quality-table"><thead><tr><th>預報提前量</th><th>樣本</th><th>平均絕對誤差</th><th>平均偏差</th><th>有雨判斷一致率</th></tr></thead><tbody>${leadRows.map(x=>`<tr><td>${x.name}</td><td>${x.stats.n}</td><td>${metric(x.stats)}</td><td>${x.stats.n>=5?(x.stats.bias>0?'+':'')+fmt(x.stats.bias)+' mm':'樣本不足'}</td><td>${x.stats.n>=5?fmt(x.stats.agree,0)+'%':'樣本不足'}</td></tr>`).join('')}</tbody></table></div>`;
+ const probHtml=probStats.probN>=5?`<div class="quality-summary"><div><span>機率評分・Brier（越低越好）</span><b>${fmt(probStats.brier,3)}</b></div><div><span>平均預報降雨機率</span><b>${fmt(probStats.meanProb,0)}%</b></div><div><span>實際有雨比例</span><b>${fmt(probStats.wetRate,0)}%</b></div></div><p class="quality-foot">Brier 分數以逐小時預報機率與實測是否達 0.1 mm 計算；0 代表完美，數值越低越好。樣本 ${probStats.probN} 個。</p>`:'<div class="quality-empty">降雨機率評分需要至少 5 個含有機率值的已驗證時段；舊版紀錄可能只有雨量，會繼續累積新樣本。</div>';
+ const checkHtml=`<div class="quality-scroll"><table class="quality-table"><thead><tr><th>資料檢查</th><th>狀態</th><th>最近資料</th></tr></thead><tbody>${checks.map(([name,ok,detail])=>`<tr><td>${name}</td><td>${ok?'正常':'需留意'}</td><td>${esc(detail)}</td></tr>`).join('')}</tbody></table></div>`;
+ el.innerHTML=`<p class="quality-intro">只分析本機已配對的逐小時降雨量預報與天文台過去一小時實測；紀錄保留最近 30 日，最多 240 筆。數據按地區及預報提前量分組。</p><div class="quality-summary"><div><span>已驗證樣本</span><b>${all.n}</b></div><div><span>${esc(S.cur)}樣本</span><b>${current.n}</b></div><div><span>整體平均絕對誤差</span><b>${all.n>=5?fmt(all.mae)+' mm':'—'}</b></div></div><strong style="font-size:13px">各地區表現</strong>${regionTable}<strong style="display:block;font-size:13px;margin-top:14px">不同預報提前量</strong>${leadTable}<strong style="display:block;font-size:13px;margin-top:14px">降雨機率評分</strong>${probHtml}<strong style="display:block;font-size:13px;margin-top:14px">資料健康檢查</strong>${checkHtml}<p class="quality-foot">平均絕對誤差越低越好；平均偏差正值代表模型高估雨量，負值代表低估。「有雨判斷一致率」以預報及實測是否達 0.1 mm 為界。Brier 分數只使用具有機率預報的樣本。每組少於 5 個樣本時不顯示評分。測站與模型網格位置不同，且天文台雨量資料屬暫定觀測，因此這些數字只供個人參考，不是全港準確度排名。<br>目前累積紀錄：${RLOG.length} 筆（含未完成驗證預報）；已驗證 ${all.n} 筆。</p>`;
+}
 function renderRainObs(){
  const meta=$('#rainObsMeta'),el=$('#rainObs');if(!meta||!el)return;
  const station=RAIN_STATIONS[S.cur];
@@ -470,17 +537,19 @@ function renderRainObs(){
  const value=row&&row.value!=null?String(row.value):'';
  const numeric=value!==''&&value!=='M'&&isFinite(Number(value))?Number(value):null;
  const L=curLoc(S.cache),key=rainObsTimeKey(R.obsTime),model=(L.hours||[]).find(x=>rainObsTimeKey(x.time)===key),modelVal=model&&model.p!=null?model.p:null;
+ const score=rainScoreFor(S.cur),scoreHtml=score.n>=5?`<div class=\"rain-score\"><strong>本機預報檢驗</strong><div>已配對 ${score.n} 個時段・平均絕對誤差 <b>${score.mae.toFixed(2)} mm</b></div><div>平均偏差 ${score.bias>0?'+':''}${score.bias.toFixed(2)} mm（正值代表模型偏高）</div><small>只計算至少提前 1 小時保存的逐小時預報；不代表官方評級，樣本只來自此瀏覽器。</small></div>`:`<div class=\"rain-score\"><strong>本機預報檢驗</strong><div>已累積 ${score.n} 個有效配對時段；至少需要 5 個時段才顯示誤差統計。</div><small>本機會逐步保存未來一小時以上的模型預報，待天文台同時段實測資料到達後才比較。</small></div>`;
  const hkoText=numeric==null?(value==='M'?'維護中／暫無讀數':'未提供'):numeric.toFixed(1)+' mm';
  const modelText=modelVal==null?'沒有相同時段資料':modelVal.toFixed(1)+' mm';
  meta.textContent=`觀測站：${station}・觀測時間：${stamp}・${stale?'資料可能過期':'每 15 分鐘更新的觀測資料'}`;
- el.innerHTML=`<div class="rain-observation"><div><span>天文台實測・過去一小時</span><b>${esc(hkoText)}</b></div><div><span>Open-Meteo 模型・同一結束時刻</span><b>${esc(modelText)}</b></div></div><p class="rain-note">兩個數值只有在觀測時間完全相同時才並列；實測站點與模型網格位置仍有差異，不能視為同一地點的精確誤差。天文台此雨量資料屬暫定資料，僅經有限驗證。${stale?'目前資料可能過期，請以天文台最新公布為準。':''} <a href="https://www.hko.gov.hk/tc/wxinfo/ts/rainfall.htm" target="_blank" rel="noopener">查看天文台雨量資料 ↗</a></p>`;
+ el.innerHTML=`<div class="rain-observation"><div><span>天文台實測・過去一小時</span><b>${esc(hkoText)}</b></div><div><span>Open-Meteo 模型・同一結束時刻</span><b>${esc(modelText)}</b></div></div>${scoreHtml}<p class="rain-note">兩個數值只有在觀測時間完全相同時才並列；實測站點與模型網格位置仍有差異，不能視為同一地點的精確誤差。天文台此雨量資料屬暫定資料，僅經有限驗證。${stale?'目前資料可能過期，請以天文台最新公布為準。':''} <a href="https://www.hko.gov.hk/tc/wxinfo/ts/rainfall.htm" target="_blank" rel="noopener">查看天文台雨量資料 ↗</a></p>`;
 }
 async function refreshRainObs(){
  if(rainBusy)return;rainBusy=true;R.loading=!R.data;renderRainObs();
  try{const r=await j(HKO_RAIN_API,0);if(!r||!Array.isArray(r.hourlyRainfall)||!r.obsTime)throw new Error('天文台雨量資料格式異常');
   R={data:{hourlyRainfall:r.hourlyRainfall.filter(x=>x&&typeof x==='object')},obsTime:String(r.obsTime),updatedAt:Date.now(),error:false,loading:false};
+  evaluateRainObs(R.data,R.obsTime);
  }catch(e){R.error=true;R.loading=false}
- finally{rainBusy=false;renderRainObs()}
+ finally{rainBusy=false;renderRainObs();renderQualityDashboard()}
 }
 function render(){
  const d=S.cache;
@@ -503,6 +572,7 @@ function render(){
  $('#hourMeta').textContent=hourList.length?`預報時段：${fmtHKTime(firstHour.time)} 至 ${fmtHKTime(lastHour.time)}・${L.stale.hours?'快取資料，可能過期':'資料取得時間：'+fmtFetchTime(L.tsHours)+'（'+ago(L.tsHours)+'）'}・降雨百分比代表該時間前一小時的降雨機率`:'目前沒有逐小時預報時間資料';
  $('#hourly').innerHTML=hourList.length?hourList.slice(0,24).map(x=>{const isNow=String(x.time).slice(0,13)===hNow;return `<div class="hour-item${isNow?' now':''}"><span>${String(x.time).slice(11,16)}</span>${ic(x.code,false)}<b>${T(x.t)}°</b><small>${x.pp==null?'前一小時 —':'前一小時 '+Math.round(x.pp)+'%'}</small></div>`}).join(''):'<div class="empty">暫時沒有逐小時預報資料</div>';
  renderRainObs();
+ renderQualityDashboard();
  renderWarnings();
  /* saved locations strip */
  const tv=S.saved.map(s=>{const x=d.locs.find(l=>l.n===s.n);return x&&x.cur?x.cur.t:null}),fv=tv.filter(v=>v!=null),tmn=fv.length?Math.min(...fv):0,tmx=fv.length?Math.max(...fv):1,tsp=(tmx-tmn)||1;
@@ -529,7 +599,7 @@ function render(){
  card('vis','能見度',none||(vV!=null?`<div class="v">${vV>=10?Math.round(vV):vV.toFixed(1)}<small>km</small></div>${tag(vT,vV<1?3:vV<4?2:0)}<p class="hint">模型估算值</p>`:na('暫無能見度數據')),'該地區'),
  card('rain','最近統計時段降水量',none||(rV!=null?`<div class="v">${rV.toFixed(1)}<small>mm</small></div><p class="hint">Open-Meteo 回報的前一統計時段累積降水量${c.precInterval!=null?'（'+Math.round(c.precInterval/60)+' 分鐘）':''}，不是即時雨勢或雨強。</p>`:na('暫無降水數據')),'該地區'),
  card('sun','日出與日落',td&&td.rise&&td.set?`<div class="v" style="font-size:28px">${td.rise}<small>日出</small></div><div class="v" style="font-size:28px;margin-top:4px">${td.set}<small>日落</small></div><p class="hint">香港時間</p>`:na('暫無今日日出日落數據'),'該地區')].join('');
- $('#flw').innerHTML=`<h2>${svg(D_ICON.doc)}資料來源與天氣安全</h2><div class="txt"><p>逐區目前天氣及預報由 Open-Meteo 天氣模型按座標計算，並非氣象站實測或香港天文台官方預報。逐小時百分比是截至該時間前一小時的降雨機率；每日百分比是當日最高降雨機率，兩者都不是預計雨量。</p><p>上方警告區直接讀取香港天文台官方開放資料。雨量觀測區會在有對應測站時，並列天文台過去一小時實測雨量與 Open-Meteo 相同結束時刻的模型雨量；兩者的測站與模型網格位置不同，不應當成精確誤差。天文台雨量資料屬暫定資料，僅經有限驗證。</p><p>警告、雨量實測及逐區模型預報是不同資料來源，請留意各自的觀測時間與涵蓋位置。</p><p><a href="https://www.hko.gov.hk/tc/wxinfo/ts/index.htm" target="_blank" rel="noopener">前往香港天文台查看最新天氣警告 ↗</a></p><p>如遇惡劣天氣，請以香港天文台最新公布為準。</p></div>`;
+ $('#flw').innerHTML=`<h2>${svg(D_ICON.doc)}資料來源與天氣安全</h2><div class="txt"><p>逐區目前天氣及預報由 Open-Meteo 天氣模型按座標計算，並非氣象站實測或香港天文台官方預報。逐小時百分比是截至該時間前一小時的降雨機率；每日百分比是當日最高降雨機率，兩者都不是預計雨量。</p><p>上方警告區直接讀取香港天文台官方開放資料。雨量觀測區會在有對應測站時，並列天文台過去一小時實測雨量與 Open-Meteo 相同結束時刻的模型雨量；兩者的測站與模型網格位置不同，不應當成精確誤差。天文台雨量資料屬暫定資料，僅經有限驗證。</p><p>本機預報檢驗只會把至少提前一小時保存的模型逐小時雨量預報，與天文台同一結束時刻的測站實測配對。預報品質分析會按地區及預報提前量分組，列出平均絕對誤差、平均偏差、有雨判斷一致率及降雨機率 Brier 分數；另會檢查目前天氣、逐小時預報、9 天預報、警告及雨量資料的新鮮度。每組少於 5 個樣本時不顯示評分。統計只代表此瀏覽器累積的有效樣本，並非全港或官方準確度評級；清除瀏覽器資料會清除紀錄。</p><p>警告、雨量實測及逐區模型預報是不同資料來源，請留意各自的觀測時間與涵蓋位置。</p><p><a href="https://www.hko.gov.hk/tc/wxinfo/ts/index.htm" target="_blank" rel="noopener">前往香港天文台查看最新天氣警告 ↗</a></p><p>如遇惡劣天氣，請以香港天文台最新公布為準。</p></div>`;
  $('#upd').innerHTML=`資料來源：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）<br>目前天氣（模型資料）：${c?`模型資料時間：${fmtHKTime(c.time)}<br>本機更新時間：${fmtFetchTime(L.tsCur)}（${ago(L.tsCur)}）`:'暫無資料'}<br>逐小時預報：${L.hours&&L.hours.length?`預報日期：${fmtForecastDate(String(L.hours[0].time).slice(0,10).replace(/-/g,''))} 至 ${fmtForecastDate(String(L.hours[L.hours.length-1].time).slice(0,10).replace(/-/g,''))}<br>本機更新時間：${fmtFetchTime(L.tsHours)}（${ago(L.tsHours)}）`:'暫無資料'}<br>未來 9 天預報：${days.length?`預報日期：${fmtForecastDate(days[0].d)} 至 ${fmtForecastDate(days[days.length-1].d)}<br>本機更新時間：${fmtFetchTime(L.tsDays)}（${ago(L.tsDays)}）`:'暫無資料'}`;
 }
 
@@ -556,6 +626,7 @@ async function refresh(force=true){
   if(force){p.style.height='42px';p.textContent='更新中…'}
   if(!S.cache)showState('loading');
   try{const d=await withTimeout(load(force,controller.signal),40000,()=>controller.abort()),note=partialNote(d);
+   logForecasts();
    if(note)banner(note,'重試',()=>refresh(true));else hideBanner();
    showState(null)}
   catch(e){if(e&&e.name==='AbortError'&&controller.signal.aborted&&S.cache){showState(null);safeRender();return}const m=errMsg(e),c=S.cache;
