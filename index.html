@@ -255,7 +255,7 @@ async function fetchWx(){
  days:f.weatherForecast.map(x=>({d:String(x.forecastDate||''),wk:x.week,c:x.ForecastIcon,txt:x.forecastWeather,wind:x.forecastWind,hi:(x.forecastMaxtemp||{}).value,lo:(x.forecastMintemp||{}).value,rh:(x.forecastMaxrh||{}).value,rl:(x.forecastMinrh||{}).value,psr:x.PSR})),
  fl:fl&&{gs:fl.generalSituation,fd:fl.forecastDesc,ol:fl.outlook,tc:fl.tcInfo,fp:fl.forecastPeriod}};
 }
-const validCache=c=>!!(c&&c.v===2&&Array.isArray(c.temps)&&c.temps.length&&Array.isArray(c.days));
+function validCache(c){return !!(c&&c.v===2&&Array.isArray(c.temps)&&c.temps.length&&Array.isArray(c.days))}
 async function load(force){const e=S.cache;if(!force&&validCache(e)&&Date.now()-e.ts<6e5)return e;
  if(navigator.onLine===false)throw new Error('目前處於離線狀態');
  S.cache=await fetchWx();save();return S.cache}
